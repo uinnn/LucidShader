@@ -145,11 +145,11 @@ class ShaderPack(private val shaders: Map<String, Shader>) {
 
   /**
    * The shaders of the pack with the effects inside, by path (`core/item.fsh`). Only the programs that draw some effect are written.
-   * With [Quality.MINIMUM] there are none, and the pictures must be the ones from before [paint].
+   * With [Quality.MINIMUM] there are no effects, only what hides the numbers inside colors, and the pictures must be the ones from before [paint].
    * [base] gives the one that the pack already has, or null for the one of the game.
    */
   fun write(quality: Quality = Quality.MAXIMUM, base: (path: String) -> String? = { null }): Map<String, String> {
-    if (quality == Quality.MINIMUM) return emptyMap()
+    if (quality == Quality.MINIMUM) return plain(base)
     val out = LinkedHashMap<String, String>()
     used.forEach { (surface, names) ->
       val files = surface.files.associateWith { path ->
@@ -165,10 +165,22 @@ class ShaderPack(private val shaders: Map<String, Shader>) {
     return out
   }
 
+  /** Without effects, the color that tells how much of one there is must still not be seen on the models. */
+  private fun plain(base: (path: String) -> String?): Map<String, String> {
+    if (used[Surface.ITEM].orEmpty().none { shaders.getValue(it).usesLevel }) return emptyMap()
+    val path = "core/item.vsh"
+    val source = (base(path) ?: original(path)!!).replace("\r\n", "\n")
+    val place = "    texCoord0 = UV0;\n"
+    if (place !in source) throw ShaderMistake("$path has another way of drawing, and the effects do not know it")
+    return mapOf(path to source.replaceFirst(place, place + "    ivec3 dreamColor = ivec3(round(Color.rgb * 255.0));\n" +
+      "    if (dreamColor.r == 252 && dreamColor.g == 3 && dreamColor.b >= ${Sent.LEVEL_START} && dreamColor.b <= ${Sent.LEVEL_START + Sent.LEVEL_STEPS})\n" +
+      "        vertexColor = minecraft_mix_light(Light0_Direction, Light1_Direction, Normal, vec4(1.0, 1.0, 1.0, Color.a));\n"))
+  }
+
   /** `dreamMark` tells if a pixel is of an effect and `dreamRun` draws it. */
   private fun code(names: Set<String>, quality: Quality): String = buildString {
     append("#define DREAM_LEVEL ${quality.ordinal}\n").append(Words.TOOLS)
-    if (names.any { shaders.getValue(it).usesFace }) append("float dreamSide() { vec2 e = min(dreamFace.xy, 1.0 - dreamFace.xy); return min(e.x, e.y); }\n")
+    if (names.any { shaders.getValue(it).usesFace }) append(SIDE)
     val mine = rows.indices.filter { rows[it]?.shader?.name in names }
     val colored = mine.filter { rows[it]!!.colors != null }
     // Close together, so the list is short.
@@ -178,14 +190,7 @@ class ShaderPack(private val shaders: Map<String, Shader>) {
     append("const int dreamRows[${last + 1}] = int[${last + 1}](${(0..last).joinToString(",") { row -> if (row in mine) "${ids.getValue(rows[row]!!.shader.name) or (colored.indexOf(row) + 1 shl 12)}" else "0" }});\n")
     append("int dreamMark(ivec4 m) { return (m.g & 240) != $GREEN || m.a != 255 || m.b != ((m.r * $BY_RED + m.g * $BY_GREEN + $BY_ALL) & 255) ? -1 : ((m.g & 15) << 8) | m.r; }\n")
     for (name in names) {
-      val shader = shaders.getValue(name)
-      append("vec4 dream_$name(vec2 p, vec4 c, float t, vec3 w) {\nfloat gray = dot(c.rgb, vec3(0.3, 0.59, 0.11));\n")
-      when {
-        quality == Quality.LOW -> append(shader.simple)
-        shader.simple == shader.body -> append(shader.body)
-        else -> append("if (dreamNear) {\n").append(shader.body).append("} else {\n").append(shader.simple).append("}\n")
-      }
-      append("return c;\n}\n")
+      append(function(shaders.getValue(name), quality))
     }
     append("vec4 dreamRun(int id, vec2 p, vec4 c, float t, vec3 w) {\nswitch (id) {\n")
     names.forEach { append("case ${ids.getValue(it)}: return dream_$it(p, c, t, w);\n") }
@@ -197,6 +202,25 @@ class ShaderPack(private val shaders: Map<String, Shader>) {
   }
 
   companion object {
+    private const val SIDE = "float dreamSide() { vec2 e = min(dreamFace.xy, 1.0 - dreamFace.xy); return min(e.x, e.y); }\n"
+
+    private fun function(shader: Shader, quality: Quality): String = buildString {
+      append("vec4 dream_${shader.name}(vec2 p, vec4 c, float t, vec3 w) {\nfloat gray = dot(c.rgb, vec3(0.3, 0.59, 0.11));\n")
+      when {
+        quality == Quality.LOW -> append(shader.simple)
+        shader.simple == shader.body -> append(shader.body)
+        else -> append("if (dreamNear) {\n").append(shader.body).append("} else {\n").append(shader.simple).append("}\n")
+      }
+      append("return c;\n}\n")
+    }
+
+    /**
+     * One effect alone, for a page or a tool that draws it outside the game: `vec4 dream_name(vec2 pixel, vec4 color, float seconds, vec3 world)`.
+     * Before it, the program must have `vec3 dreamFace` (the place in the picture, from 0 to 1, and how much it looks at who sees it) and
+     * `vec3 dreamSent` (the level, the seconds since it started, 0).
+     */
+    fun alone(shader: Shader, quality: Quality = Quality.HIGH): String = "#define DREAM_LEVEL ${quality.ordinal}\n${Words.TOOLS}$SIDE${function(shader, quality)}"
+
     /** The program of the game, as it is without any pack. Null when effects never change it. */
     fun original(path: String): String? = ShaderPack::class.java.getResource("/vernearth-shaders/$GAME/${path.substringAfter('/')}")?.readText()
 

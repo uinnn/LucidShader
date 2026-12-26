@@ -166,6 +166,13 @@ ${undo("vertexColor.g", "(dreamGlow * 0.65)")}        #endif
       append("#ifdef IS_GUI\n    dreamAt = Position.xy;\n")
       val letters = texts.filter { it.shader.letters.isNotEmpty() }.joinToString("") { "if (abs(dreamText) == ${it.id + 1}) ${it.shader.letters}" }
       if (letters.isNotEmpty()) append("    if (dreamText != 0) {\n        vec2 l = Position.xy, o = vec2(0.0); float t = GameTime * 1200.0;\n        $letters        gl_Position.xy += o * vec2(ProjMat[0][0], ProjMat[1][1]) * gl_Position.w;\n    }\n")
+      append("""    if (dreamText != 0 && ProjMat[3][3] == 1.0 && min(abs(gl_Position.x), abs(gl_Position.y)) > 1.2) {
+        // A letter bigger than the screen covers it exactly, so nothing is drawn outside and the borders are the ones of the screen.
+        vec2 corner = sign(gl_Position.xy);
+        gl_Position.xy = corner;
+        dreamAt = (vec2(corner.x, -corner.y) * 0.5 + 0.5) * 2.0 / abs(vec2(ProjMat[0][0], ProjMat[1][1]));
+    }
+""")
       // The light stays, without the color that only said which effect it is.
       append("#else\n    dreamAt = UV0 * vec2(textureSize(Sampler0, 0));\n#endif\n    if (dreamText != 0) {\n        vertexColor = vec4(1.0, 1.0, 1.0, Color.a);\n#if !defined(IS_GUI) && !defined(IS_SEE_THROUGH)\n        vertexColor *= sample_lightmap(Sampler2, UV2);\n#endif\n        return;\n    }\n")
     }
