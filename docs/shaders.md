@@ -20,60 +20,60 @@ The colors and numbers come right after the name, and all of them can be left ou
 
 | Word | What it does | Colors | Numbers | high | low |
 |---|---|---|---|---|---|
-| `fire` | flames that go up | #99140D #FF7A14 #FFF4B0 | - | 0.55 | 0.34 |
-| `lava` | thick rock that melts and turns | #240A08 #D9360B #FFC94A | - | 0.52 | 0.31 |
-| `nebula` | clouds of the space, with stars | #08051A #52198C #3FA9E0 | - | 0.93 | 0.34 |
-| `water` | light that dances under the water | #0B3A66 #2A8FC2 #D8FBFF | - | 0.72 | 0.26 |
-| `ice` | cracks and a shine that passes | #5FA8E0 #A8DCFF #FFFFFF | - | 0.57 | 0.25 |
-| `smoke` | slow clouds | #14121A #A9A4BA | - | 0.62 | 0.21 |
-| `plasma` | soft colors that mix | #3A0CA3 #F72585 #4CC9F0 | - | 0.32 | 0.20 |
-| `energy` | lightning that never stops | #0A0F2E #2F6BFF #E8F6FF | - | 0.56 | 0.34 |
-| `rainbow` | every color, one after the other | - | - | 0.16 | 0.16 |
-| `metal` | polished metal with a light that slides | #3B4252 #A9B4C6 #FFFFFF | - | 0.16 | 0.16 |
-| `stars` | small lights that blink | #FFFFFF | 6 | 0.25 | 0.25 |
-| `shine` | a band of light that passes | #FFFFFF | 12 | 0.17 | 0.17 |
-| `pulse` | a light that breathes | #FFFFFF | - | 0.13 | 0.13 |
-| `heat` | warms up, red and then white. The number is how hot, in % | #5A0A00 #FF5A10 #FFF0B0 | the level | 0.23 | 0.23 |
-| `cracks` | breaks and shines through the cracks. The number is how broken, in % | #FFB347 | the level | 0.59 | 0.40 |
-| `frost` | ice that grows over it. The number is how much, in % | #4F9BD8 #F2FCFF | the level | 0.52 | 0.32 |
-| `liquid` | a liquid that swings inside, from the bottom. The number is how full, in % | #7A0B1E #E8364F #FFC0C8 | the level | 0.26 | 0.26 |
-| `bar` | a bar with a liquid that runs, from the left. The number is how full, in % | #9E1030 #FF4A5E #FFE0E0 | the level | 0.23 | 0.23 |
-| `clock` | what is left is dark, as a clock. The number is how much is left, in % | #FFFFFF | the level | 0.30 | 0.29 |
-| `jewel` | a stone whose light changes with the side you see it from | #FFFFFF | 8 | 0.39 | 0.39 |
-| `rim` | light only at the edges of the body, as seen from you | #7FD4FF | 2 | 0.10 | 0.10 |
-| `shield` | a field of energy with six sides, that flashes when hurt | #3FA8FF | - | 0.29 | 0.28 |
-| `frame` | a light that runs around the border of the picture. The number is how wide, in % | #FFD27A | 12 | 0.38 | 0.38 |
-| `sweep` | a radar that turns | #4CFF7A | - | 0.41 | 0.41 |
-| `runes` | small signs that light one after the other. The number is how many | #7CF0FF | 6 | 0.22 | 0.22 |
-| `veins` | thin veins with a light that beats | #C22A08 #FFC04A | - | 0.37 | 0.37 |
-| `rain` | drops that fall | #8FC4FF | - | 0.24 | 0.24 |
-| `snow` | flakes that fall slowly | #FFFFFF | - | 0.39 | 0.39 |
-| `flash` | a light that goes away. The number is how fast | #FFFFFF | 3 | 0.11 | 0.11 |
-| `ring` | a wave that opens from the middle. The number is how fast, in % for each second | #FFFFFF | 90 | 0.28 | 0.28 |
+| `fire` | flames that go up | #99140D #FF7A14 #FFF4B0 | - | 0.51 | 0.34 |
+| `lava` | thick rock that melts and turns | #240A08 #D9360B #FFC94A | - | 0.49 | 0.31 |
+| `nebula` | clouds of the space, with stars | #08051A #52198C #3FA9E0 | - | 0.89 | 0.34 |
+| `water` | light that dances under the water | #0B3A66 #2A8FC2 #D8FBFF | - | 0.68 | 0.26 |
+| `ice` | cracks and a shine that passes | #5FA8E0 #A8DCFF #FFFFFF | - | 0.53 | 0.25 |
+| `smoke` | slow clouds | #14121A #A9A4BA | - | 0.59 | 0.21 |
+| `plasma` | soft colors that mix | #3A0CA3 #F72585 #4CC9F0 | - | 0.28 | 0.20 |
+| `energy` | lightning that never stops | #0A0F2E #2F6BFF #E8F6FF | - | 0.52 | 0.34 |
+| `rainbow` | every color, one after the other | - | - | 0.12 | 0.16 |
+| `metal` | polished metal with a light that slides | #3B4252 #A9B4C6 #FFFFFF | - | 0.12 | 0.16 |
+| `stars` | small lights that blink | #FFFFFF | 6 | 0.21 | 0.25 |
+| `shine` | a band of light that passes | #FFFFFF | 12 | 0.13 | 0.17 |
+| `pulse` | a light that breathes | #FFFFFF | - | 0.09 | 0.13 |
+| `heat` | warms up, red and then white. The number is how hot, in % | #5A0A00 #FF5A10 #FFF0B0 | the level | 0.19 | 0.23 |
+| `cracks` | breaks and shines through the cracks. The number is how broken, in % | #FFB347 | the level | 0.56 | 0.40 |
+| `frost` | ice that grows over it. The number is how much, in % | #4F9BD8 #F2FCFF | the level | 0.48 | 0.32 |
+| `liquid` | a liquid that swings inside, from the bottom. The number is how full, in % | #7A0B1E #E8364F #FFC0C8 | the level | 0.23 | 0.26 |
+| `bar` | a bar with a liquid that runs, from the left. The number is how full, in % | #9E1030 #FF4A5E #FFE0E0 | the level | 0.19 | 0.23 |
+| `clock` | what is left is dark, as a clock. The number is how much is left, in % | #FFFFFF | the level | 0.26 | 0.29 |
+| `jewel` | a stone whose light changes with the side you see it from | #FFFFFF | 8 | 0.45 | 0.48 |
+| `rim` | light only at the edges of the body, as seen from you | #7FD4FF | 2 | 0.06 | 0.10 |
+| `shield` | a field of energy with six sides, that flashes when hurt | #3FA8FF | - | 0.25 | 0.28 |
+| `frame` | a light that runs around the border of the picture. The number is how wide, in % | #FFD27A | 12 | 0.34 | 0.38 |
+| `sweep` | a radar that turns | #4CFF7A | - | 0.37 | 0.41 |
+| `runes` | small signs that light one after the other. The number is how many | #7CF0FF | 6 | 0.21 | 0.25 |
+| `veins` | thin veins with a light that beats | #C22A08 #FFC04A | - | 0.33 | 0.37 |
+| `rain` | drops that fall | #8FC4FF | - | 0.20 | 0.24 |
+| `snow` | flakes that fall slowly | #FFFFFF | - | 0.35 | 0.39 |
+| `flash` | a light that goes away. The number is how fast | #FFFFFF | 3 | 0.07 | 0.11 |
+| `ring` | a wave that opens from the middle. The number is how fast, in % for each second | #FFFFFF | 90 | 0.24 | 0.28 |
 | `appear` | comes in small pieces. The number is how many seconds it takes | - | 0.6 | 0.00 | 0.00 |
 | `typing` | each letter comes at its time. The number is how fast it lights up | - | 8 | 0.00 | 0.00 |
-| `ramp` | from one color to the others, as `by` goes from 0 to 1 (the brightness of the drawing without it) | #101018 #8888AA #FFFFFF | - | 0.43 | 0.23 |
+| `ramp` | from one color to the others, as `by` goes from 0 to 1 (the brightness of the drawing without it) | #101018 #8888AA #FFFFFF | - | 0.40 | 0.23 |
 | `tint` | one color, keeping the light and shadow of the drawing | #7FB4FF | - | 0.00 | 0.00 |
 | `paint` | one flat color | #FFFFFF | - | 0.00 | 0.00 |
-| `brightness` | lighter or darker, in % | - | 130 | 0.02 | 0.02 |
-| `contrast` | in % | - | 130 | 0.04 | 0.04 |
-| `saturation` | in %, 0 is gray | - | 150 | 0.05 | 0.05 |
-| `hue` | turns the colors, in degrees; with `speed` alone it never stops | - | 0 | 0.13 | 0.13 |
-| `steps` | few tones, like an old drawing | - | 4 | 0.04 | 0.04 |
-| `hologram` | projected light, with lines and faults | #3FE0FF | - | 0.26 | 0.26 |
-| `lines` | lines of a screen that go down | - | - | 0.04 | 0.04 |
-| `flicker` | a lamp about to fail | - | - | 0.07 | 0.07 |
-| `dissolve` | goes away and comes back, with a bright edge. The number is how much goes, in % | #BF26FF #FFD9FF | by itself | 0.59 | 0.40 |
-| `ghost` | almost not there, with waves. The number is how much can be seen, in % | - | 30 | 0.25 | 0.25 |
-| `glitch` | faults of a broken screen | #FF2A6D #05D9E8 | - | 0.07 | 0.07 |
-| `clear` | the darker it is, the more can be seen through | - | - | 0.01 | 0.01 |
+| `brightness` | lighter or darker, in % | - | 130 | 0.00 | 0.02 |
+| `contrast` | in % | - | 130 | 0.00 | 0.04 |
+| `saturation` | in %, 0 is gray | - | 150 | 0.01 | 0.05 |
+| `hue` | turns the colors, in degrees; with `speed` alone it never stops | - | 0 | 0.10 | 0.13 |
+| `steps` | few tones, like an old drawing | - | 4 | 0.00 | 0.04 |
+| `hologram` | projected light, with lines and faults | #3FE0FF | - | 0.22 | 0.26 |
+| `lines` | lines of a screen that go down | - | - | 0.00 | 0.04 |
+| `flicker` | a lamp about to fail | - | - | 0.03 | 0.07 |
+| `dissolve` | goes away and comes back, with a bright edge. The number is how much goes, in % | #BF26FF #FFD9FF | by itself | 0.55 | 0.40 |
+| `ghost` | almost not there, with waves. The number is how much can be seen, in % | - | 30 | 0.21 | 0.25 |
+| `glitch` | faults of a broken screen | #FF2A6D #05D9E8 | - | 0.03 | 0.07 |
+| `clear` | the darker it is, the more can be seen through | - | - | 0.00 | 0.01 |
 | `fade` | how much can be seen, in % | - | 50 | 0.00 | 0.00 |
 | `hide` | takes away the pixels where `when` holds | - | - | 0.00 | 0.00 |
-| `border` | only near the borders of the screen, with this size in % | - | 35 | 0.14 | 0.14 |
-| `pixels` | bigger pixels | - | 2 | 0.33 | 0.22 |
-| `warp` | bends all that comes after | - | 4 | 0.74 | 0.40 |
-| `turn` | turns all that comes after, in degrees | - | 0 | 0.38 | 0.27 |
-| `move` | slides all that comes after, in pixels for each second | - | 1 0 | 0.32 | 0.21 |
+| `border` | only near the borders of the screen, with this size in % | - | 35 | 0.10 | 0.14 |
+| `pixels` | bigger pixels | - | 2 | 0.30 | 0.22 |
+| `warp` | bends all that comes after | - | 4 | 0.70 | 0.40 |
+| `turn` | turns all that comes after, in degrees | - | 0 | 0.34 | 0.27 |
+| `move` | slides all that comes after, in pixels for each second | - | 1 0 | 0.29 | 0.21 |
 
 ## Options
 | Option | What it does |
