@@ -120,6 +120,22 @@ class ShaderPack(private val shaders: Map<String, Shader>) {
     return out
   }
 
+  /**
+   * The picture with the effect in the empty pixels beside its drawing, as an outline. It is cut where the drawing touches the border of the picture.
+   * Null when there is no space for one more, or the effect does not exist.
+   */
+  fun paintAround(name: String, surfaces: Set<Surface>, pixels: IntArray, width: Int): IntArray? {
+    fun isDrawn(x: Int, y: Int) = x in 0 until width && y in 0 until pixels.size / width && pixels[y * width + x] ushr 24 > 1
+    val around = pixels.indices.filterTo(HashSet()) { at ->
+      val x = at % width
+      val y = at / width
+      !isDrawn(x, y) && (isDrawn(x - 1, y) || isDrawn(x + 1, y) || isDrawn(x, y - 1) || isDrawn(x, y + 1))
+    }
+    val light = pixels.copyOf()
+    around.forEach { light[it] = -1 }
+    return paint(name, surfaces, light) { it in around }
+  }
+
   private fun free(shader: Shader, colors: LinkedHashSet<Int>?): Int? =
     rows.indices.firstOrNull { rows[it] == null && it !in TAKEN }?.also { rows[it] = Row(shader, colors) }
 
@@ -137,7 +153,7 @@ class ShaderPack(private val shaders: Map<String, Shader>) {
     val out = LinkedHashMap<String, String>()
     used.forEach { (surface, names) ->
       val files = surface.files.associateWith { path ->
-        (base(path) ?: ShaderPack::class.java.getResource("/vernearth-shaders/$GAME/${path.substringAfter('/')}")!!.readText()).replace("\r\n", "\n")
+        (base(path) ?: original(path)!!).replace("\r\n", "\n")
       }
       files.values.forEach { if ("dreamMark" in it) throw ShaderMistake("the shaders of the pack already have effects inside") }
       val mine = names.map(shaders::getValue)
@@ -181,6 +197,9 @@ class ShaderPack(private val shaders: Map<String, Shader>) {
   }
 
   companion object {
+    /** The program of the game, as it is without any pack. Null when effects never change it. */
+    fun original(path: String): String? = ShaderPack::class.java.getResource("/vernearth-shaders/$GAME/${path.substringAfter('/')}")?.readText()
+
     const val GAME = "26.3"
     internal const val SHADES = 32
     internal const val ROWS = 128
