@@ -10,6 +10,8 @@ data class ShaderProblem(val line: Int, val message: String, val hint: String? =
 class Shader internal constructor(
   val name: String,
   internal val body: String,
+  /** The same in few steps. */
+  internal val simple: String,
   /** What moves the letters, only when it is for texts. */
   internal val letters: String,
   val weight: Int,
@@ -21,7 +23,20 @@ class Shader internal constructor(
   internal val needsColors: Boolean,
   /** Lets see through it. */
   val isClear: Boolean,
-)
+  /** The color that people remember of it. */
+  internal val main: Int,
+) {
+  private val all = body + simple + letters
+  /** Listens to [Sent.level], and shows all of it when nothing was sent. */
+  val usesLevel: Boolean get() = "dreamSent.x" in all
+  /** Listens to [Sent.moment], and has already ended when nothing was sent. */
+  val usesMoment: Boolean get() = "dreamSent.y" in all
+  internal val usesFace: Boolean get() = "dreamFace" in all || "dreamSide" in all
+  /** Not only how much it looks at the player, that costs less. */
+  internal val usesPlace: Boolean get() = "dreamSide" in all || Regex("""dreamFace(?!\.z)""") in all
+  internal val shines: Boolean get() = "dreamGlow" in all
+  internal val usesHurt: Boolean get() = "dreamHurt" in all
+}
 
 class ShaderBook(val shaders: Map<String, Shader>, val problems: List<ShaderProblem>) {
 
@@ -96,6 +111,8 @@ class ShaderBook(val shaders: Map<String, Shader>, val problems: List<ShaderProb
 internal class ShaderReader(val name: String, val line: Int) {
   var isBroken = false
   private val body = StringBuilder()
+  private val simple = StringBuilder()
+  private var main: Int? = null
   private val letters = StringBuilder()
   private val names = LinkedHashSet<String>()
   private val paints = ArrayList<String>()
@@ -107,7 +124,9 @@ internal class ShaderReader(val name: String, val line: Int) {
   private var isCovered = false
   private var needsColors = false
 
-  fun build(): Shader? = if (count == 0) null else Shader(name, body.toString(), letters.toString(), weight, isForText, paints, needsColors || !isCovered, isClear)
+  fun build(): Shader? = if (count == 0) null else Shader(name, body.toString(), simple.toString(), letters.toString(), weight, isForText, paints, needsColors || !isCovered, isClear, main ?: 0xC8C8D8)
+
+  private fun write(text: String, few: String = text) { body.append(text); simple.append(few) }
 
   fun add(line: String, words: List<String>) {
     val first = words[0]
@@ -135,7 +154,7 @@ internal class ShaderReader(val name: String, val line: Int) {
     val value = formula(source).number
     if (to.startsWith("let ")) {
       if (name in Formula.VARIABLES || name in Formula.CONSTANTS || name in Formula.FUNCTIONS) throw ShaderMistake("'$name' already means something, choose another name")
-      body.append(if (names.add(name)) "float v_$name = $value;\n" else "v_$name = $value;\n")
+      write(if (names.add(name)) "float v_$name = $value;\n" else "v_$name = $value;\n")
       return
     }
     val target = when (name) {
@@ -145,7 +164,7 @@ internal class ShaderReader(val name: String, val line: Int) {
     }
     if (name == "a") isClear = true
     if (name in "rgb" && !isCovered) needsColors = true
-    body.append("$target = $value;\n")
+    write("$target = $value;\n")
     count++
   }
 
@@ -202,10 +221,12 @@ internal class ShaderReader(val name: String, val line: Int) {
     val glow = options["glow"]?.let { value(it, "glow", 0.01) } ?: Formula.number(word.glow)
     val k = listOfNotNull(strength, on).joinToString(" * ").ifEmpty { "1.0" }
     var code = word.code
-    val all = word.numbers.mapIndexed { n, value -> numbers.getOrNull(n) ?: Formula.number(value) }
-    all.forEachIndexed { n, value -> code = code.replace(Regex("\\bN${n + 1}\\b")) { value } }
-    options["by"]?.let { by -> code = code.replace("BY", formula(by).number) }
-    options["when"]?.let { by -> code = code.replace("WHEN", formula(by).condition) }
+    val all = word.numbers.mapIndexed { n, value -> numbers.getOrNull(n) ?: if (value.isNaN()) "(dreamSent.x * 100.0)" else Formula.number(value) }
+    var few = word.simple ?: code
+    fun change(from: Regex, to: String) { code = code.replace(from) { to }; few = few.replace(from) { to } }
+    all.forEachIndexed { n, value -> change(Regex("\\bN${n + 1}\\b"), value) }
+    options["by"]?.let { by -> change(Regex("BY"), formula(by).number) }
+    options["when"]?.let { by -> change(Regex("WHEN"), formula(by).condition) }
 
     val changesPlace = word.code.startsWith("p ")
     val isWhole = strength == null && on == null
@@ -215,18 +236,20 @@ internal class ShaderReader(val name: String, val line: Int) {
     if (word.kind == Word.Kind.COVER && isWhole) isCovered = true
     if ("c.a" in word.code) isClear = true
 
-    body.append("{\n")
-    word.colors.forEachIndexed { n, usual -> body.append("const vec3 ${"ABD"[n]} = ${rgb(colors.getOrElse(n) { usual })};\n") }
-    body.append("vec2 q = p / max($size, 0.01); float s = t * ${Formula.number(speed)}, k = $k;\n")
+    write("{\n")
+    word.colors.forEachIndexed { n, usual -> write("const vec3 ${"ABD"[n]} = ${rgb(colors.getOrElse(n) { usual })};\n") }
+    write("vec2 q = p / max($size, 0.01); float s = t * ${Formula.number(speed)}, k = $k;\n")
     // Where nothing would be seen, nothing is worked out.
-    if (on != null) body.append("if (k > 0.004) {\n")
+    if (on != null) write("if (k > 0.004) {\n")
     when (word.kind) {
-      Word.Kind.COVER -> body.append("vec3 n; $code\nc.rgb = mix(c.rgb, n, k); dreamGlow = mix(dreamGlow, $glow, k);\n")
-      Word.Kind.LIGHT -> body.append("vec3 n; $code\nn *= k; c.rgb += n; dreamGlow = max(dreamGlow, $glow * clamp(max(n.r, max(n.g, n.b)), 0.0, 1.0));\n")
-      Word.Kind.CHANGE -> { body.append(code).append('\n'); if ("glow" in options) body.append("dreamGlow = max(dreamGlow, $glow * k);\n") }
+      Word.Kind.COVER -> "c.rgb = mix(c.rgb, n, k); dreamGlow = mix(dreamGlow, $glow, k);\n".let { after -> write("vec3 n; $code\n$after", "vec3 n; $few\n$after") }
+      Word.Kind.LIGHT -> "n *= k; c.rgb += n; dreamGlow = max(dreamGlow, $glow * clamp(max(n.r, max(n.g, n.b)), 0.0, 1.0));\n".let { after -> write("vec3 n; $code\n$after", "vec3 n; $few\n$after") }
+      Word.Kind.CHANGE -> write("$code\n${if ("glow" in options) "dreamGlow = max(dreamGlow, $glow * k);\n" else ""}", "$few\n${if ("glow" in options) "dreamGlow = max(dreamGlow, $glow * k);\n" else ""}")
     }
-    if (on != null) body.append("}\n")
-    body.append("}\n")
+    if (on != null) write("}\n")
+    write("}\n")
+    if (main == null && word.kind != Word.Kind.CHANGE && word.colors.isNotEmpty())
+      main = word.colors.indices.map { colors.getOrElse(it) { n -> word.colors[n] } }.maxBy { color -> (0..16 step 8).map { color shr it and 255 }.let { it.max() * 2 - it.min() } }
     weight += word.weight + 2
     count++
   }

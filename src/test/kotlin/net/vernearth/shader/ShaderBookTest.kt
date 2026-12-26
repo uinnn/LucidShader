@@ -80,7 +80,7 @@ class ShaderBookTest {
 
   @Test fun `the color of a text never changes`() {
     val one = ShaderPack(ShaderBook.read("shader a\nfor text\nfire").shaders).textColor("a")
-    val two = ShaderPack(ShaderBook.read("shader z\nfor text\nfire\nshader a\nfor text\nice").shaders)
+    val two = ShaderPack(ShaderBook.read("shader z\nfor text\nice\nshader a\nfor text\nfire").shaders)
     assertEquals(one, two.textColor("a"))
     assertNotEquals(two.textColor("z"), two.textColor("a"))
   }

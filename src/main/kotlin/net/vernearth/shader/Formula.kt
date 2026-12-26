@@ -113,7 +113,8 @@ internal object Formula {
   /** What each name is inside the shader. */
   val VARIABLES = mapOf(
     "x" to "p.x", "y" to "p.y", "t" to "t", "r" to "c.r", "g" to "c.g", "b" to "c.b", "a" to "c.a", "bright" to "gray",
-    "side" to "side", "wx" to "w.x", "wy" to "w.y", "wz" to "w.z",
+    "side" to "dreamSide()", "level" to "dreamSent.x", "since" to "dreamSent.y", "hurt" to "dreamHurt", "facing" to "dreamFace.z", "px" to "dreamFace.x", "py" to "dreamFace.y",
+    "wx" to "w.x", "wy" to "w.y", "wz" to "w.z",
   )
 
   val FUNCTIONS = buildMap {

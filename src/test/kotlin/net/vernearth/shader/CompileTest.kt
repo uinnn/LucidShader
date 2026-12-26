@@ -38,7 +38,7 @@ class CompileTest {
     val pack = ShaderPack(Game.book.shaders)
     val picture = IntArray(256) { (255 shl 24) or it * 65793 }
     Game.words.keys.forEach { assertNotNull(pack.paint(it, Surface.entries.toSet(), picture), it) }
-    return compile(pack.write(base))
+    return Quality.entries.sumOf { compile(pack.write(it, base)) }
   }
 
   private fun compile(files: Map<String, String>): Int {

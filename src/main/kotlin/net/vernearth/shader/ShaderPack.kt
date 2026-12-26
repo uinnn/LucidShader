@@ -2,10 +2,10 @@ package net.vernearth.shader
 
 /** What the game draws with each of its programs. */
 enum class Surface(internal val files: List<String>) {
-  ITEM(listOf("core/item.fsh")),
-  MOB(listOf("core/entity.fsh")),
+  ITEM(listOf("core/item.fsh", "core/item.vsh")),
+  MOB(listOf("core/entity.fsh", "core/entity.vsh")),
   TEXT(listOf("core/text.fsh", "core/text.vsh")),
-  SCREEN(listOf("core/position_tex_color.fsh")),
+  SCREEN(listOf("core/position_tex_color.fsh", "core/position_tex_color.vsh")),
   BLOCK(listOf("core/terrain.fsh", "core/terrain.vsh"));
 
   companion object {
@@ -35,27 +35,61 @@ class ShaderPack(private val shaders: Map<String, Shader>) {
   private val ids = shaders.keys.withIndex().associate { it.value to it.index }
   private val textColors = LinkedHashMap<String, Int>()
 
+  /** The colors that mean an effect in a text: only one, or many when a number goes in them. */
+  private class Range(val red: Int, val green: IntRange, val blue: IntRange, val near: Int) {
+    fun meets(o: Range): Boolean {
+      val space = maxOf(near, o.near)
+      return kotlin.math.abs(red - o.red) <= space && green.first <= o.green.last + space && o.green.first <= green.last + space && blue.first <= o.blue.last + space && o.blue.first <= blue.last + space
+    }
+  }
+  private val ranges = ArrayList<Range>()
+
   init {
     shaders.values.filter { it.isForText }.forEach { shader ->
       var seed = shader.name.hashCode()
-      var color: Int
-      do {
+      var tries = 0
+      // Close to the color of the effect, for who does not have it. Never dark, so it is not taken for the shadow of another.
+      fun part(shift: Int): Int {
         seed = seed * 1103515245 + 12345
-        val mix = seed xor (seed ushr 15)
-        // Never dark, so it is not taken for the shadow of another.
-        color = (72 + (mix and 127) shl 16) or (72 + (mix shr 7 and 127) shl 8) or (72 + (mix shr 14 and 127))
-      } while (textColors.values.any { near(it, color) })
-      textColors[shader.name] = color
+        val wide = 6 + tries / 4
+        return ((shader.main shr shift and 255) + Math.floorMod(seed ushr 16, wide * 2 + 1) - wide).coerceIn(72, 251)
+      }
+      do {
+        val (red, green, blue) = Triple(part(16), part(8), part(0))
+        val range = when {
+          shader.usesMoment -> Range(red, (green and 240)..(green or 15), 0..255, 0)
+          shader.usesLevel -> Range(red, green..green, Sent.LEVEL_START..Sent.LEVEL_START + Sent.LEVEL_STEPS, 0)
+          else -> Range(red, green..green, blue..blue, 8)
+        }
+        tries++
+        val isFree = ranges.none(range::meets)
+        if (isFree) {
+          ranges += range
+          textColors[shader.name] = (red shl 16) or (range.green.first shl 8) or range.blue.first
+        }
+      } while (!isFree)
       use(Surface.TEXT, shader.name)
     }
   }
 
-  private fun near(a: Int, b: Int) = (0..16 step 8).all { kotlin.math.abs((a shr it and 255) - (b shr it and 255)) < 9 }
+  /**
+   * The color that a text must have, exactly, to be drawn with this effect. It is always the same for the same name.
+   * With [Shader.usesLevel] or [Shader.usesMoment] the numbers go inside it, and the text must have no shadow.
+   */
+  fun textColor(name: String, level: Double? = null, moment: Long? = null): Int? {
+    val color = textColors[name] ?: return null
+    val shader = shaders.getValue(name)
+    return when {
+      shader.usesMoment -> color or (moment?.let(Sent::momentPart) ?: Sent.PAST)
+      shader.usesLevel -> color - Sent.LEVEL_START + Sent.levelPart(level ?: 1.0)
+      else -> color
+    }
+  }
 
-  /** The color that a text must have, exactly, to be drawn with this effect. It is always the same for the same name. */
-  fun textColor(name: String): Int? = textColors[name]
+  val textColorsByName: Map<String, Int> get() = textColors.keys.associateWith { textColor(it)!! }
 
-  val textColorsByName: Map<String, Int> get() = textColors
+  /** Some picture is of blocks, and the game keeps smaller copies of those, with the colors mixed. */
+  private var isMixed = false
 
   private fun use(surface: Surface, name: String) { used.getOrPut(surface) { LinkedHashSet() } += name }
 
@@ -82,6 +116,7 @@ class ShaderPack(private val shaders: Map<String, Shader>) {
     // The game only mixes with what is behind the pictures that have a pixel that is not whole. This one is too faint to be drawn.
     if (shader.isClear) (out.indices.firstOrNull { out[it] ushr 24 == 0 } ?: pixels.indices.last()).let { if (out[it] ushr 24 == 0) out[it] = 0x01000000 }
     surfaces.forEach { use(it, name) }
+    if (Surface.BLOCK in surfaces) isMixed = true
     return out
   }
 
@@ -94,40 +129,55 @@ class ShaderPack(private val shaders: Map<String, Shader>) {
 
   /**
    * The shaders of the pack with the effects inside, by path (`core/item.fsh`). Only the programs that draw some effect are written.
+   * With [Quality.MINIMUM] there are none, and the pictures must be the ones from before [paint].
    * [base] gives the one that the pack already has, or null for the one of the game.
    */
-  fun write(base: (path: String) -> String? = { null }): Map<String, String> {
+  fun write(quality: Quality = Quality.MAXIMUM, base: (path: String) -> String? = { null }): Map<String, String> {
+    if (quality == Quality.MINIMUM) return emptyMap()
     val out = LinkedHashMap<String, String>()
     used.forEach { (surface, names) ->
       val files = surface.files.associateWith { path ->
         (base(path) ?: ShaderPack::class.java.getResource("/vernearth-shaders/$GAME/${path.substringAfter('/')}")!!.readText()).replace("\r\n", "\n")
       }
       files.values.forEach { if ("dreamMark" in it) throw ShaderMistake("the shaders of the pack already have effects inside") }
-      out += Places(surface, files, code(names)).write(names.filter { it in textColors }.map { ids.getValue(it) to textColors.getValue(it) }, names.joinToString("") { name -> shaders.getValue(name).letters.takeIf { it.isNotEmpty() }?.let { "if (dreamText == ${ids.getValue(name) + 1} || dreamText == ${-1 - ids.getValue(name)}) $it" }.orEmpty() })
+      val mine = names.map(shaders::getValue)
+      val texts = names.filter { it in textColors }.map { Places.Text(ids.getValue(it), textColors.getValue(it), shaders.getValue(it)) }
+      val isTwoWays = quality != Quality.LOW && mine.any { it.simple != it.body }
+      // A program that the effects did not need to change is not written.
+      out += Places(surface, files, code(names, quality), mine, isMixed, quality.far.takeIf { isTwoWays }).write(texts).filter { it.value != files[it.key] }
     }
     return out
   }
 
   /** `dreamMark` tells if a pixel is of an effect and `dreamRun` draws it. */
-  private fun code(names: Set<String>): String = buildString {
-    append(Words.TOOLS)
+  private fun code(names: Set<String>, quality: Quality): String = buildString {
+    append("#define DREAM_LEVEL ${quality.ordinal}\n").append(Words.TOOLS)
+    if (names.any { shaders.getValue(it).usesFace }) append("float dreamSide() { vec2 e = min(dreamFace.xy, 1.0 - dreamFace.xy); return min(e.x, e.y); }\n")
     val mine = rows.indices.filter { rows[it]?.shader?.name in names }
     val colored = mine.filter { rows[it]!!.colors != null }
     // Close together, so the list is short.
     if (colored.isNotEmpty()) append("const int dreamColors[${colored.size * SHADES}] = int[${colored.size * SHADES}](${colored.flatMap { row -> rows[row]!!.colors!!.toList().let { all -> List(SHADES) { all.getOrElse(it) { 0 } } } }.joinToString(",")});\n")
+    // Of each row, the effect and where its colors are.
+    val last = mine.maxOrNull() ?: 0
+    append("const int dreamRows[${last + 1}] = int[${last + 1}](${(0..last).joinToString(",") { row -> if (row in mine) "${ids.getValue(rows[row]!!.shader.name) or (colored.indexOf(row) + 1 shl 12)}" else "0" }});\n")
     append("int dreamMark(ivec4 m) { return (m.g & 240) != $GREEN || m.a != 255 || m.b != ((m.r * $BY_RED + m.g * $BY_GREEN + $BY_ALL) & 255) ? -1 : ((m.g & 15) << 8) | m.r; }\n")
     for (name in names) {
-      append("vec4 dream_$name(vec2 p, vec4 c, float t, vec3 w, float side) {\nfloat gray = dot(c.rgb, vec3(0.3, 0.59, 0.11));\n")
-      append(shaders.getValue(name).body).append("return c;\n}\n")
+      val shader = shaders.getValue(name)
+      append("vec4 dream_$name(vec2 p, vec4 c, float t, vec3 w) {\nfloat gray = dot(c.rgb, vec3(0.3, 0.59, 0.11));\n")
+      when {
+        quality == Quality.LOW -> append(shader.simple)
+        shader.simple == shader.body -> append(shader.body)
+        else -> append("if (dreamNear) {\n").append(shader.body).append("} else {\n").append(shader.simple).append("}\n")
+      }
+      append("return c;\n}\n")
     }
-    append("vec4 dreamRun(int id, vec2 p, vec4 c, float t, vec3 w, float side) {\n")
-    names.forEachIndexed { i, name -> append(if (i == names.size - 1) "" else "if (id == ${ids.getValue(name)}) ").append("return dream_$name(p, c, t, w, side);\n") }
-    append("}\n")
-    append("vec4 dreamPixel(int mark, vec2 p, float t, vec3 w, float side) {\nint row = mark >> 5, shade = mark & 31, id = 0, at = -1;\n")
-    mine.forEachIndexed { i, row -> append(if (i > 0) "else " else "").append("if (row == $row) { id = ${ids.getValue(rows[row]!!.shader.name)}; at = ${colored.indexOf(row)}; }\n") }
+    append("vec4 dreamRun(int id, vec2 p, vec4 c, float t, vec3 w) {\nswitch (id) {\n")
+    names.forEach { append("case ${ids.getValue(it)}: return dream_$it(p, c, t, w);\n") }
+    append("}\nreturn c;\n}\n")
+    append("vec4 dreamPixel(int mark, vec2 p, float t, vec3 w) {\nint shade = mark & 31, row = dreamRows[min(mark >> 5, $last)];\n")
     append("vec3 c = vec3(float(shade) / 31.0);\n")
-    if (colored.isNotEmpty()) append("if (at >= 0) { int v = dreamColors[at * 32 + shade]; c = vec3(ivec3(v >> 16, v >> 8, v) & 255) / 255.0; }\n")
-    append("return dreamRun(id, p, vec4(c, 1.0), t, w, side);\n}\n")
+    if (colored.isNotEmpty()) append("if (row >= 4096) { int v = dreamColors[((row >> 12) - 1) * 32 + shade]; c = vec3(ivec3(v >> 16, v >> 8, v) & 255) / 255.0; }\n")
+    append("return dreamRun(row & 4095, p, vec4(c, 1.0), t, w);\n}\n")
   }
 
   companion object {

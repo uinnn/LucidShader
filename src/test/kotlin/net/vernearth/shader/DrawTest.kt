@@ -15,9 +15,9 @@ import org.lwjgl.sdl.SDLVideo.*
 class DrawTest {
   private val vertex = """#version 330
 #extension GL_ARB_separate_shader_objects : require
-layout(location = 0) out float d0; layout(location = 1) out float d1; layout(location = 2) out vec4 light; layout(location = 3) out vec4 lightMap; layout(location = 4) out vec4 overlay; layout(location = 5) out vec2 uv;
-uniform float many;
-void main() { vec2 p = vec2(gl_VertexID & 1, gl_VertexID >> 1); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); uv = p * many; d0 = d1 = 1.0; light = lightMap = vec4(1.0); overlay = vec4(1.0); }"""
+layout(location = 0) out float d0; layout(location = 1) out float d1; layout(location = 2) out vec4 light; layout(location = 3) out vec4 lightMap; layout(location = 4) out vec4 overlay; layout(location = 5) out vec2 uv; layout(location = 7) out vec3 dreamCorner; layout(location = 8) flat out vec3 dreamSent; layout(location = 9) flat out int dreamClose;
+uniform float many; uniform vec3 given; uniform float turned;
+void main() { vec2 p = vec2(gl_VertexID & 1, gl_VertexID >> 1); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); uv = p * many; vec2 q = p; for (int i = 0; i < int(turned); i++) q = vec2(q.y, 1.0 - q.x); dreamCorner = vec3(q, 0.35 + p.x * 0.6); dreamSent = given; dreamClose = 1; d0 = d1 = 1.0; light = lightMap = vec4(1.0); overlay = vec4(1.0); }"""
 
   private fun program(fragment: String): Int {
     val program = glCreateProgram()
@@ -71,12 +71,12 @@ void main() { vec2 p = vec2(gl_VertexID & 1, gl_VertexID >> 1); gl_Position = ve
     glUniform1f(glGetUniformLocation(program, "many"), 1f)
     glBindTexture(GL_TEXTURE_2D, texture)
     val query = glGenQueries()
-    return List(9) {
+    return List(7) {
       glBeginQuery(GL_TIME_ELAPSED, query)
-      repeat(20) { glDrawArrays(GL_TRIANGLE_STRIP, 0, 4) }
+      repeat(12) { glDrawArrays(GL_TRIANGLE_STRIP, 0, 4) }
       glEndQuery(GL_TIME_ELAPSED)
-      glGetQueryObjectui64(query, GL_QUERY_RESULT) / 20e6
-    }.sorted()[4]
+      glGetQueryObjectui64(query, GL_QUERY_RESULT) / 12e6
+    }.sorted()[3]
   }
 
   @Test fun `draws every word and tells its cost`() {
@@ -95,26 +95,30 @@ void main() { vec2 p = vec2(gl_VertexID & 1, gl_VertexID >> 1); gl_Position = ve
     val names = Game.words.keys.filterNot { it in Words.LETTERS }
 
     // Cost: first the pixels that are of no effect, in a pack that has all of them.
-    val full = ShaderPack(Game.book.shaders)
+    fun pack() = ShaderPack(Game.book.shaders)
+    val full = pack()
     names.forEach { full.paint(it, setOf(Surface.ITEM), gem) }
     val all = program(Game.included(full.write().getValue("core/item.fsh")))
     target(1920, 1080)
     val untouched = texture(plain, 16)
     cost(vanilla, untouched)
-    val before = cost(vanilla, untouched); val after = cost(all, untouched)
+    val before = cost(vanilla, untouched)
+    val levels = Quality.entries.drop(1).reversed()
+    val common = levels.associateWith { cost(program(Game.included(full.write(it).getValue("core/item.fsh"))), untouched) }
     val lines = ArrayList<String>()
-    lines += "%-14s %8s %8s".format("", "ms", "weight")
+    lines += "%-14s".format("ms") + levels.joinToString("") { "%9s".format(it.name.lowercase()) } + "   weight"
     lines += "%-14s %8.3f".format("game", before)
-    lines += "%-14s %8.3f".format("no effect", after)
-    val costs = LinkedHashMap<String, Pair<Double, Int>>()
-    for (name in names) {
-      val pack = ShaderPack(Game.book.shaders)
-      val marked = pack.paint(name, setOf(Surface.ITEM), plain)!!
-      costs[name] = cost(program(Game.included(pack.write().getValue("core/item.fsh"))), texture(marked, 16)) to Game.book.shaders.getValue(name).weight
+    lines += "%-14s".format("no effect") + common.values.joinToString("") { "%9.3f".format(it) }
+    val costs = names.associateWith { name ->
+      val pack = pack()
+      val marked = texture(pack.paint(name, setOf(Surface.ITEM), plain)!!, 16)
+      // Many are the same in more than one quality.
+      val known = HashMap<String, Double>()
+      levels.map { level -> pack.write(level).getValue("core/item.fsh").let { source -> known.getOrPut(source.replace(Regex("DREAM_LEVEL \\d")) { if ("dreamFine(" in source.substringAfter("vec4 dream_") || "dreamCloud(" in source.substringAfter("vec4 dream_")) it.value else "" }) { cost(program(Game.included(source)), marked) } } }
     }
-    val whole = cost(all, texture(ShaderPack(Game.book.shaders).let { it.paint("nebula", setOf(Surface.ITEM), plain)!! }, 16))
-    costs.entries.sortedByDescending { it.value.first }.forEach { lines += "%-14s %8.3f %8d".format(it.key, it.value.first, it.value.second) }
-    lines += "%-14s %8.3f".format("inside all", whole)
+    costs.entries.sortedByDescending { it.value[0] }.forEach { (name, all) -> lines += "%-14s".format(name) + all.joinToString("") { "%9.3f".format(it) } + "%9d".format(Game.book.shaders.getValue(name).weight) }
+    val sums = levels.indices.map { n -> costs.values.sumOf { it[n] } }
+    lines += "%-14s".format("sum") + sums.joinToString("") { "%9.3f".format(it) }
     Files.createDirectories(shots!!)
     Files.writeString(shots.resolve("cost.txt"), lines.joinToString("\n"))
 
@@ -126,6 +130,7 @@ void main() { vec2 p = vec2(gl_VertexID & 1, gl_VertexID >> 1); gl_Position = ve
     target(cell, cell)
     glUseProgram(all)
     glUniform1f(glGetUniformLocation(all, "many"), 1f)
+    val given = glGetUniformLocation(all, "given")
     val blank = HashSet<String>()
     names.forEachIndexed { i, name ->
       val left = i % 3 * (150 + 4 * cell); val top = i / 3 * cell
@@ -134,6 +139,8 @@ void main() { vec2 p = vec2(gl_VertexID & 1, gl_VertexID >> 1); gl_Position = ve
       var seen = 0
       for ((n, time) in listOf(0.4f, 1.3f, 2.2f, 3.1f).withIndex()) {
         fill(all, time)
+        // The level goes down and the moment is the start, to see both.
+        if (given >= 0) glUniform3f(given, 1f - time / 4f, time / 4f, 0f)
         glClearColor(0f, 0f, 0f, 0f); glClear(GL_COLOR_BUFFER_BIT)
         glDrawArrays(GL_TRIANGLE_STRIP, 0, 4)
         val pixels = IntArray(cell * cell)
@@ -147,8 +154,35 @@ void main() { vec2 p = vec2(gl_VertexID & 1, gl_VertexID >> 1); gl_Position = ve
     assertEquals(GL_NO_ERROR, glGetError())
     assertEquals(emptySet(), blank, "nothing was drawn")
     // What is not of an effect cannot pay for the ones that exist.
-    assertTrue(after < before * 3 + 0.1, "a common pixel went from $before to $after ms")
+    common.forEach { (level, now) -> assertTrue(now < before * 2.5, "a common pixel went from $before to $now ms in $level") }
+    // Each quality has to be worth it.
+    val heavy = costs.values.filter { it[0] > 0.9 }
+    for ((n, level) in levels.withIndex().drop(1)) {
+      val (now, more) = heavy.sumOf { it[n] } to heavy.sumOf { it[n - 1] }
+      assertTrue(now < more * 0.985, "the heavy effects cost $now in $level and $more in ${levels[n - 1]}")
+      costs.forEach { (name, all) -> assertTrue(all[n] < all[n - 1] * 1.05 + 0.02, "$name costs more in $level: $all") }
+    }
     SDL_GL_DestroyContext(context); SDL_DestroyWindow(window); SDL_Quit()
+  }
+
+  @Test fun `follows the picture from any corner`() {
+    assumeTrue(Game.folder != null)
+    val (window, context) = open()
+    val pack = ShaderPack(ShaderBook.read("shader a\nr = px\ng = py\nb = 0.2").shaders)
+    val marked = texture(pack.paint("a", setOf(Surface.ITEM), IntArray(256) { (255 shl 24) or 0x808080 })!!, 16)
+    val program = program(Game.included(pack.write().getValue("core/item.fsh")))
+    target(32, 32); glUseProgram(program); fill(program, 1f)
+    glUniform1f(glGetUniformLocation(program, "many"), 1f)
+    glBindTexture(GL_TEXTURE_2D, marked)
+    val seen = List(4) { turn ->
+      glUniform1f(glGetUniformLocation(program, "turned"), turn.toFloat())
+      glDrawArrays(GL_TRIANGLE_STRIP, 0, 4)
+      IntArray(1024).also { glReadPixels(0, 0, 32, 32, GL_BGRA, GL_UNSIGNED_INT_8_8_8_8_REV, it) }
+    }
+    SDL_GL_DestroyContext(context); SDL_DestroyWindow(window)
+    println(seen.joinToString { "%06x %06x".format(it[31] and 0xFFFFFF, it[31 * 32] and 0xFFFFFF) })
+    assertTrue((seen[0][31] shr 16 and 255) > 200 && (seen[0][31] shr 8 and 255) < 50, "the place is not the one of the picture")
+    seen.drop(1).forEach { other -> assertTrue(other.indices.all { i -> (0..16 step 8).all { Math.abs((other[i] shr it and 255) - (seen[0][i] shr it and 255)) < 4 } }) }
   }
 
   /** A window that nobody sees, only to have the video card. */
