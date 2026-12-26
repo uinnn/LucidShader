@@ -82,13 +82,7 @@ void main() { vec2 p = vec2(gl_VertexID & 1, gl_VertexID >> 1); gl_Position = ve
   @Test fun `draws every word and tells its cost`() {
     val shots = System.getProperty("shots")?.let(Path::of)
     assumeTrue(Game.folder != null && shots != null)
-    assertTrue(SDL_Init(SDL_INIT_VIDEO))
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3); SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3); SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE)
-    val window = SDL_CreateWindow("effects", 64, 64, SDL_WINDOW_OPENGL or SDL_WINDOW_HIDDEN)
-    val context = SDL_GL_CreateContext(window)
-    GL.createCapabilities()
-    println("video card: ${glGetString(GL_RENDERER)}")
-    glBindVertexArray(glGenVertexArrays())
+    val (window, context) = open()
     // A gem of 16x16 with light, shadow and two colors, so what is kept of the drawing can be seen.
     val gem = IntArray(256) { i ->
       val x = i % 16 - 7.5; val y = i / 16 - 7.5
@@ -155,5 +149,45 @@ void main() { vec2 p = vec2(gl_VertexID & 1, gl_VertexID >> 1); gl_Position = ve
     // What is not of an effect cannot pay for the ones that exist.
     assertTrue(after < before * 3 + 0.1, "a common pixel went from $before to $after ms")
     SDL_GL_DestroyContext(context); SDL_DestroyWindow(window); SDL_Quit()
+  }
+
+  /** A window that nobody sees, only to have the video card. */
+  private fun open(): Pair<Long, Long> {
+    assertTrue(SDL_Init(SDL_INIT_VIDEO))
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3); SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3); SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE)
+    val window = SDL_CreateWindow("effects", 64, 64, SDL_WINDOW_OPENGL or SDL_WINDOW_HIDDEN)
+    val context = SDL_GL_CreateContext(window)
+    GL.createCapabilities()
+    println("video card: ${glGetString(GL_RENDERER)}")
+    glBindVertexArray(glGenVertexArrays())
+    return window to context
+  }
+
+  @Test fun `draws the marked pictures of a finished pack`() {
+    val shots = System.getProperty("shots")?.let(Path::of)
+    assumeTrue(Game.folder != null && Game.pack != null && shots != null)
+    val (window, context) = open()
+    val program = program(Game.included(Files.readString(Game.pack!!.resolve("assets/minecraft/shaders/core/item.fsh"))))
+    val pictures = Files.walk(Game.pack!!).use { all -> all.filter { it.toString().endsWith(".png") && "item" in it.toString() }.toList() }.map { it to ImageIO.read(it.toFile()) }
+      .filter { (_, image) -> image.width == image.height && image.getRGB(0, 0, image.width, image.height, null, 0, image.width).let { all -> all.count { it ushr 24 == 255 && ShaderPack.unmark(it) != null } * 2 > all.count { it ushr 24 == 255 } } }
+    assertTrue(pictures.isNotEmpty())
+    val cell = 160
+    val sheet = BufferedImage(6 * cell, pictures.size * cell, BufferedImage.TYPE_INT_RGB)
+    val pen = sheet.createGraphics().also { it.color = java.awt.Color(0x30343C); it.fillRect(0, 0, sheet.width, sheet.height) }
+    target(cell, cell); glUseProgram(program); glUniform1f(glGetUniformLocation(program, "many"), 1f)
+    pictures.forEachIndexed { row, (path, image) ->
+      println("row ${row + 1}: ${path.fileName}")
+      glBindTexture(GL_TEXTURE_2D, texture(image.getRGB(0, 0, image.width, image.height, null, 0, image.width), image.width))
+      repeat(6) { n ->
+        fill(program, 0.4f + n * 0.9f)
+        glClearColor(0f, 0f, 0f, 0f); glClear(GL_COLOR_BUFFER_BIT); glDrawArrays(GL_TRIANGLE_STRIP, 0, 4)
+        val pixels = IntArray(cell * cell)
+        glReadPixels(0, 0, cell, cell, GL_BGRA, GL_UNSIGNED_INT_8_8_8_8_REV, pixels)
+        val drawn = BufferedImage(cell, cell, BufferedImage.TYPE_INT_ARGB).also { it.setRGB(0, 0, cell, cell, pixels, 0, cell) }
+        pen.drawImage(drawn, n * cell, row * cell, null)
+      }
+    }
+    ImageIO.write(sheet, "png", shots!!.resolve("pack.png").toFile())
+    SDL_GL_DestroyContext(context); SDL_DestroyWindow(window)
   }
 }

@@ -1,0 +1,25 @@
+# Effects that the video card draws. 
+shader ember
+brightness 45
+fire #FF4008 #FF8A1C #FFE673 on (smoothstep(0.35, 0.65, noise(x * 0.5, y * 0.35 + t * 2.5)))
+
+shader hologram
+hologram
+brightness 150
+fade 75
+
+shader dissolve
+dissolve #BF26FF #FFD9FF
+
+shader nebula_sky
+nebula size 3
+
+shader burning
+for text
+fire
+bounce 1
+
+shader frost
+ice size 6 strength 70
+border 34
+paints minecraft:misc/shader_frost

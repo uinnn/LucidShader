@@ -35,7 +35,7 @@ kotlin { compilerOptions { jvmTarget = JvmTarget.JVM_25 } }
 tasks.test {
   useJUnitPlatform()
   // `game`: folder with the shaders of the game, `others`: with the ones of a pack, `shots`: where the pictures go
-  for (name in listOf("game", "others", "shots")) System.getProperty(name)?.let { systemProperty(name, it) }
+  for (name in listOf("game", "others", "shots", "pack")) System.getProperty(name)?.let { systemProperty(name, it) }
   jvmArgs("--enable-native-access=ALL-UNNAMED")
   testLogging { showStandardStreams = true }
 }
