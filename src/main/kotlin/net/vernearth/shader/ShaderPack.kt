@@ -146,14 +146,14 @@ class ShaderPack(private val shaders: Map<String, Shader>) {
   /**
    * The shaders of the pack with the effects inside, by path (`core/item.fsh`). Only the programs that draw some effect are written.
    * With [Quality.MINIMUM] there are no effects, only what hides the numbers inside colors, and the pictures must be the ones from before [paint].
-   * [base] gives the one that the pack already has, or null for the one of the game.
+   * [base] gives the one that the pack already has, or the one of the game (see [GameShaders]).
    */
-  fun write(quality: Quality = Quality.MAXIMUM, base: (path: String) -> String? = { null }): Map<String, String> {
+  fun write(quality: Quality = Quality.MAXIMUM, base: (path: String) -> String?): Map<String, String> {
     if (quality == Quality.MINIMUM) return plain(base)
     val out = LinkedHashMap<String, String>()
     used.forEach { (surface, names) ->
       val files = surface.files.associateWith { path ->
-        (base(path) ?: original(path)!!).replace("\r\n", "\n")
+        source(path, base).replace("\r\n", "\n")
       }
       files.values.forEach { if ("dreamMark" in it) throw ShaderMistake("the shaders of the pack already have effects inside") }
       val mine = names.map(shaders::getValue)
@@ -169,7 +169,7 @@ class ShaderPack(private val shaders: Map<String, Shader>) {
   private fun plain(base: (path: String) -> String?): Map<String, String> {
     if (used[Surface.ITEM].orEmpty().none { shaders.getValue(it).usesLevel }) return emptyMap()
     val path = "core/item.vsh"
-    val source = (base(path) ?: original(path)!!).replace("\r\n", "\n")
+    val source = source(path, base).replace("\r\n", "\n")
     val place = "    texCoord0 = UV0;\n"
     if (place !in source) throw ShaderMistake("$path has another way of drawing, and the effects do not know it")
     return mapOf(path to source.replaceFirst(place, place + "    ivec3 dreamColor = ivec3(round(Color.rgb * 255.0));\n" +
@@ -221,8 +221,8 @@ class ShaderPack(private val shaders: Map<String, Shader>) {
      */
     fun alone(shader: Shader, quality: Quality = Quality.HIGH): String = "#define DREAM_LEVEL ${quality.ordinal}\n${Words.TOOLS}$SIDE${function(shader, quality)}"
 
-    /** The program of the game, as it is without any pack. Null when effects never change it. */
-    fun original(path: String): String? = ShaderPack::class.java.getResource("/vernearth-shaders/$GAME/${path.substringAfter('/')}")?.readText()
+    private fun source(path: String, base: (path: String) -> String?): String =
+      base(path) ?: throw ShaderMistake("$path is missing: give the one of the pack, or the one of the game with GameShaders.read")
 
     const val GAME = "26.3"
     internal const val SHADES = 32

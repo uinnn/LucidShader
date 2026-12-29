@@ -53,11 +53,11 @@ class CompileTest {
     return jobs.size
   }
 
-  @Test fun `over the shaders of the game`() { assumeTrue(Game.folder != null); println("game: ${all { null }} ways compiled") }
+  @Test fun `over the shaders of the game`() { assumeTrue(Game.folder != null); println("game: ${all(Game::core)} ways compiled") }
 
-  @Test fun `over the shaders of our pack`() {
+  @Test fun `over the shaders of a pack`() {
     assumeTrue(Game.folder != null && Game.others != null)
-    println("pack: ${all { path -> Game.others!!.resolve(path).takeIf(Files::exists)?.let(Files::readString) }} ways compiled")
+    println("pack: ${all { path -> Game.others!!.resolve(path).takeIf(Files::exists)?.let(Files::readString) ?: Game.core(path) }} ways compiled")
   }
 
   @Test fun `the shaders of a finished pack`() {

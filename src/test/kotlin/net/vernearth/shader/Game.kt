@@ -18,6 +18,9 @@ object Game {
   )
   val book = ShaderBook.read(words.entries.joinToString("\n") { "shader ${it.key}\nfor text\n${it.value}" })
 
+  /** For `write`: the program as the game has it. */
+  fun core(path: String): String? = folder?.resolve(path)?.let(Files::readString)
+
   fun included(source: String): String {
     var out = source
     repeat(4) { out = Regex("#include <minecraft:([^>]+)>").replace(out) { Regex.escapeReplacement(Files.readString(folder!!.resolve("include/${it.groupValues[1]}"))).replace("\\", "") } }

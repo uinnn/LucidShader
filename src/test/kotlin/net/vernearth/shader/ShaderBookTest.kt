@@ -68,7 +68,8 @@ class ShaderBookTest {
     assertContentEquals(one, pack.paint("a", setOf(Surface.ITEM), picture))
     assertEquals(0x01000000, pack.paint("c", setOf(Surface.ITEM), picture)!![2])
     assertNull(pack.paint("nobody", setOf(Surface.ITEM), picture))
-    assertEquals(setOf("core/item.fsh"), pack.write().keys)
+    assertFailsWith<ShaderMistake> { pack.write { null } }
+    if (Game.folder != null) assertEquals(setOf("core/item.fsh"), pack.write(base = Game::core).keys)
   }
 
   @Test fun `a picture with many colors keeps close ones`() {

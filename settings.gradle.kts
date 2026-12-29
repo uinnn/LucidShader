@@ -1,1 +1,1 @@
-rootProject.name = "ShaderLibrary"
+rootProject.name = "LucidShader"

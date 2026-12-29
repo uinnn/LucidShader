@@ -91,20 +91,20 @@ void main() { vec2 p = vec2(gl_VertexID & 1, gl_VertexID >> 1); gl_Position = ve
       if (far > 9) 0 else (255 shl 24) or ((light * 230).toInt() shl 16) or ((light * (if (x > 0) 120 else 200)).toInt() shl 8) or (light * 90).toInt()
     }
     val plain = IntArray(256) { (255 shl 24) or 0x808080 }
-    val vanilla = program(Game.included(ShaderPack::class.java.getResource("/vernearth-shaders/26.3/item.fsh")!!.readText()))
+    val vanilla = program(Game.included(Game.core("core/item.fsh")!!))
     val names = Game.words.keys.filterNot { it in Words.LETTERS }
 
     // Cost: first the pixels that are of no effect, in a pack that has all of them.
     fun pack() = ShaderPack(Game.book.shaders)
     val full = pack()
     names.forEach { full.paint(it, setOf(Surface.ITEM), gem) }
-    val all = program(Game.included(full.write().getValue("core/item.fsh")))
+    val all = program(Game.included(full.write(base = Game::core).getValue("core/item.fsh")))
     target(1920, 1080)
     val untouched = texture(plain, 16)
     cost(vanilla, untouched)
     val before = cost(vanilla, untouched)
     val levels = Quality.entries.drop(1).reversed()
-    val common = levels.associateWith { cost(program(Game.included(full.write(it).getValue("core/item.fsh"))), untouched) }
+    val common = levels.associateWith { cost(program(Game.included(full.write(it, Game::core).getValue("core/item.fsh"))), untouched) }
     val lines = ArrayList<String>()
     lines += "%-14s".format("ms") + levels.joinToString("") { "%9s".format(it.name.lowercase()) } + "   weight"
     lines += "%-14s %8.3f".format("game", before)
@@ -114,7 +114,7 @@ void main() { vec2 p = vec2(gl_VertexID & 1, gl_VertexID >> 1); gl_Position = ve
       val marked = texture(pack.paint(name, setOf(Surface.ITEM), plain)!!, 16)
       // Many are the same in more than one quality.
       val known = HashMap<String, Double>()
-      levels.map { level -> pack.write(level).getValue("core/item.fsh").let { source -> known.getOrPut(source.replace(Regex("DREAM_LEVEL \\d")) { if ("dreamFine(" in source.substringAfter("vec4 dream_") || "dreamCloud(" in source.substringAfter("vec4 dream_")) it.value else "" }) { cost(program(Game.included(source)), marked) } } }
+      levels.map { level -> pack.write(level, Game::core).getValue("core/item.fsh").let { source -> known.getOrPut(source.replace(Regex("DREAM_LEVEL \\d")) { if ("dreamFine(" in source.substringAfter("vec4 dream_") || "dreamCloud(" in source.substringAfter("vec4 dream_")) it.value else "" }) { cost(program(Game.included(source)), marked) } } }
     }
     costs.entries.sortedByDescending { it.value[0] }.forEach { (name, all) -> lines += "%-14s".format(name) + all.joinToString("") { "%9.3f".format(it) } + "%9d".format(Game.book.shaders.getValue(name).weight) }
     val sums = levels.indices.map { n -> costs.values.sumOf { it[n] } }
@@ -170,7 +170,7 @@ void main() { vec2 p = vec2(gl_VertexID & 1, gl_VertexID >> 1); gl_Position = ve
     val (window, context) = open()
     val pack = ShaderPack(ShaderBook.read("shader a\nr = px\ng = py\nb = 0.2").shaders)
     val marked = texture(pack.paint("a", setOf(Surface.ITEM), IntArray(256) { (255 shl 24) or 0x808080 })!!, 16)
-    val program = program(Game.included(pack.write().getValue("core/item.fsh")))
+    val program = program(Game.included(pack.write(base = Game::core).getValue("core/item.fsh")))
     target(32, 32); glUseProgram(program); fill(program, 1f)
     glUniform1f(glGetUniformLocation(program, "many"), 1f)
     glBindTexture(GL_TEXTURE_2D, marked)

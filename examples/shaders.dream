@@ -1,4 +1,4 @@
-# Effects that the video card draws. 
+# Effects that the video card draws.
 shader ember
 brightness 45
 fire #FF4008 #FF8A1C #FFE673 on (smoothstep(0.35, 0.65, noise(x * 0.5, y * 0.35 + t * 2.5)))
